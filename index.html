@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body{font-family:Arial;background:#f5f5f5;padding:20px}
+main{max-width:900px;margin:auto;background:#fff;padding:20px;border-radius:10px}
+
+.option{display:block;margin:6px 0;padding:10px;border:1px solid #ccc;border-radius:8px;cursor:pointer}
+
+.msg{position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:10px 20px;color:#fff;border-radius:8px}
+.success{background:green}
+.error{background:red}
+
+.heart{position:fixed;font-size:24px;animation:fall 5s linear forwards}
+@keyframes fall{0%{transform:translateY(-10vh)}100%{transform:translateY(100vh)}}
+</style>
+</head>
+
+<body>
+<main>
+<input type="file" id="fileInput">
+<div id="quiz"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.6/dist/pizzip.min.js"></script>
+
+<script>
+
+// ===== hiệu ứng =====
+function showMsg(t, ok){
+  const m=document.createElement('div')
+  m.className='msg '+(ok?'success':'error')
+  m.innerText=t
+  document.body.appendChild(m)
+  setTimeout(()=>m.remove(),1500)
+}
+
+function rainHeart(){
+  for(let i=0;i<30;i++){
+    const h=document.createElement('div')
+    h.className='heart'
+    h.innerText='💗'
+    h.style.left=Math.random()*100+'%'
+    document.body.appendChild(h)
+    setTimeout(()=>h.remove(),5000)
+  }
+}
+
+// ===== tách đáp án SIÊU CHẮC =====
+function extractOptions(text){
+  const options={A:"",B:"",C:"",D:""}
+  const regex=/([ABCD])\.\s*([^ABCD]+?)(?=\s+[ABCD]\.|$)/g
+  let match
+  while((match=regex.exec(text))){
+    options[match[1]]=match[2].trim()
+  }
+  return options
+}
+
+// ===== đọc file =====
+document.getElementById('fileInput').addEventListener('change', async function(e){
+
+  const file=e.target.files[0]
+  if(!file) return
+
+  const zip=new PizZip(await file.arrayBuffer())
+  const xml=zip.file("word/document.xml").asText()
+
+  const text=xml
+    .replace(/<w:p[^>]*>/g,"\n")
+    .replace(/<[^>]+>/g,"")
+    .replace(/\n+/g,"\n")
+
+  // 👉 tách câu CHẮC CHẮN
+  const raw=text.split(/\n(?=Câu|\d+\.)/i).filter(x=>x.trim())
+
+  if(!raw.length){
+    alert("Không đọc được đề")
+    return
+  }
+
+  const quiz=raw.map(q=>{
+    const clean=q.replace(/\n/g," ")
+
+    const question=clean.split(/A\./)[0].trim()
+    const options=extractOptions(clean)
+
+    // 👉 tìm đáp án bằng màu đỏ
+    let answer=null
+    if(q.includes("FF0000") || q.includes("ff0000")){
+      if(q.indexOf("A.")<q.indexOf("FF0000")) answer="A"
+      if(q.indexOf("B.")<q.indexOf("FF0000")) answer="B"
+      if(q.indexOf("C.")<q.indexOf("FF0000")) answer="C"
+      if(q.indexOf("D.")<q.indexOf("FF0000")) answer="D"
+    }
+
+    return {question,options,answer}
+  })
+
+  render(quiz)
+})
+
+// ===== render =====
+function render(data){
+  const wrap=document.getElementById('quiz')
+  let i=0
+
+  function show(){
+    const q=data[i]
+
+    wrap.innerHTML=`
+      <h3>${q.question}</h3>
+      ${['A','B','C','D'].map(l=>`
+        <div class="option" data-l="${l}">
+          ${l}. ${q.options[l]||''}
+        </div>
+      `).join('')}
+    `
+
+    document.querySelectorAll(".option").forEach(el=>{
+      el.onclick=()=>{
+        const l=el.getAttribute("data-l")
+
+        if(l===q.answer){
+          showMsg("đúm òi, giỏi tóa",1)
+          i++
+          if(i<data.length) show()
+          else{
+            showMsg("bé làm giỏi quasaaaaaaaaaaaa",1)
+            rainHeart()
+          }
+        }else{
+          showMsg("Bống nghĩ kĩ lại xem",0)
+        }
+      }
+    })
+  }
+
+  show()
+}
+
+</script>
+</body>
+</html>
